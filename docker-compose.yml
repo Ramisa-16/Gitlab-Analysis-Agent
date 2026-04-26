@@ -1,0 +1,22 @@
+version: "3.9"
+
+services:
+  analysis-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: analysis-agent
+    env_file:
+      - .env
+    volumes:
+      # Mount .env so agent can persist LLM settings
+      - ./.env:/app/.env
+    stdin_open: true   # allows terminal input for LLM key prompt
+    tty: true
+    restart: "no"
+    networks:
+      - gitlab-net
+
+networks:
+  gitlab-net:
+    driver: bridge
