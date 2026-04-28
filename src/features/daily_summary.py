@@ -40,9 +40,9 @@ class DailySummary:
         )
 
         prompt = _build_prompt(recent_commits, recent_mrs, recent_issues, events, days)
-        summary = self.llm.complete(prompt, system=_SYSTEM)
+        summary, usage = self.llm.complete(prompt, system=_SYSTEM)
 
-        return _build_md(summary, recent_commits, recent_mrs, recent_issues, days)
+        return _build_md(summary, recent_commits, recent_mrs, recent_issues, days, usage.input_tokens, usage.output_tokens)
 
 
 # ── Helpers ───────────────────────────────────────────────────────────
@@ -140,6 +140,8 @@ def _build_md(
     mrs: list[dict],
     issues: list[dict],
     days: int,
+    total_input: int = 0,
+    total_output: int = 0,
 ) -> str:
     ts = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
     period_start = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
@@ -185,6 +187,16 @@ def _build_md(
 
 ### Issues
 {_fmt_issues(issues) or '_No issue activity in this period_'}
+
+---
+
+## 📈 Token Usage
+
+| Metric | Count |
+|--------|-------|
+| Input Tokens | {total_input:,} |
+| Output Tokens | {total_output:,} |
+| Total Tokens | {total_input + total_output:,} |
 
 ---
 

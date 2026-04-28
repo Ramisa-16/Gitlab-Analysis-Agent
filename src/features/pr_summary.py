@@ -33,6 +33,9 @@ class PRSummary:
         logger.info("    Found %d MRs — generating summaries …", len(mrs))
 
         summaries: list[dict] = []
+        total_input = 0
+        total_output = 0
+        
         for mr in mrs:
             iid   = mr["iid"]
             title = mr.get("title", "")
@@ -41,14 +44,19 @@ class PRSummary:
             diff  = self.gl.get_mr_diff(project_id, iid)
             notes = self.gl.get_mr_notes(project_id, iid)
 
-            summary_text = self._summarise_mr(mr, diff, notes)
+            summary_text, usage = self._summarise_mr(mr, diff, notes)
             summaries.append({
                 "mr":      mr,
                 "summary": summary_text,
             })
+            total_input += usage.input_tokens
+            total_output += usage.output_tokens
 
-        overall = self._overall_summary(mrs)
-        return _build_md(summaries, overall)
+        overall, usage = self._overall_summary(mrs)
+        total_input += usage.input_tokens
+        total_output += usage.output_tokens
+        
+        return _build_md(summaries, overall, total_input, total_output)
 
     # ── Per-MR summary ────────────────────────────────────────────────
 
@@ -187,7 +195,7 @@ _No merge requests found in this repository._
 """
 
 
-def _build_md(summaries: list[dict], overall: str) -> str:
+def _build_md(summaries: list[dict], overall: str, total_input: int = 0, total_output: int = 0) -> str:
     ts = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
 
     # Stats
@@ -253,6 +261,16 @@ def _build_md(summaries: list[dict], overall: str) -> str:
 ## 📋 Individual MR Summaries
 
 {''.join(mr_sections)}
+
+---
+
+## 📈 Token Usage
+
+| Metric | Count |
+|--------|-------|
+| Input Tokens | {total_input:,} |
+| Output Tokens | {total_output:,} |
+| Total Tokens | {total_input + total_output:,} |
 
 ---
 

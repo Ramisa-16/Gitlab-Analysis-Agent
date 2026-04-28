@@ -70,9 +70,9 @@ class ReleaseNotesGenerator:
         pre_cats = _pre_categorise(recent_commits)
 
         prompt = _build_prompt(recent_commits, recent_mrs, pre_cats, since_tag)
-        release_body = self.llm.complete(prompt, system=_SYSTEM, max_tokens=2000)
+        release_body, usage = self.llm.complete(prompt, system=_SYSTEM, max_tokens=2000)
 
-        return _build_md(release_body, recent_commits, recent_mrs, tags, releases, since_tag, since_date)
+        return _build_md(release_body, recent_commits, recent_mrs, tags, releases, since_tag, since_date, usage.input_tokens, usage.output_tokens)
 
 
 # ── Helpers ───────────────────────────────────────────────────────────
@@ -179,6 +179,8 @@ def _build_md(
     releases: list[dict],
     since_tag: str | None,
     since_date: str | None,
+    total_input: int = 0,
+    total_output: int = 0,
 ) -> str:
     ts = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
     today = datetime.utcnow().strftime("%Y-%m-%d")
@@ -246,6 +248,16 @@ def _build_md(
 | Tag | Date | Message |
 |-----|------|---------|
 {tag_rows}
+
+---
+
+## 📈 Token Usage
+
+| Metric | Count |
+|--------|-------|
+| Input Tokens | {total_input:,} |
+| Output Tokens | {total_output:,} |
+| Total Tokens | {total_input + total_output:,} |
 
 ---
 

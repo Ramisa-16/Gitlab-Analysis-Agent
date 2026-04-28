@@ -47,7 +47,7 @@ class RepoTagger:
         self.llm = llm
 
     def run(self, project_id: int, ref: str, project: dict) -> dict:
-        """Returns dict with 'topics' (list) and 'markdown' (str)."""
+        """Returns dict with 'topics' (list), 'markdown' (str), and 'tokens' (TokenUsage)."""
 
         # Gather signals
         languages   = self.gl.get_project_languages(project_id)
@@ -88,7 +88,7 @@ class RepoTagger:
 4. Respond ONLY with a JSON object in this exact format (no markdown, no extra text):
 {{"topics": ["tag1", "tag2", "tag3"], "rationale": {{"tag1": "reason", "tag2": "reason"}}}}"""
 
-        raw = self.llm.complete(prompt, system=_SYSTEM)
+        raw, usage = self.llm.complete(prompt, system=_SYSTEM)
         parsed = _parse_llm_json(raw)
 
         topics   = parsed.get("topics", [])
@@ -97,7 +97,7 @@ class RepoTagger:
         # Merge with existing (deduplicated)
         all_topics = list(dict.fromkeys(existing + topics))
 
-        md = _build_md(name, languages, dep_hints, existing, topics, all_topics, rationale)
+        md = _build_md(name, languages, dep_hints, existing, topics, all_topics, rationale, usage.input_tokens, usage.output_tokens)
         return {"topics": all_topics, "markdown": md}
 
 
@@ -150,6 +150,8 @@ def _build_md(
     new_tags: list[str],
     all_tags: list[str],
     rationale: dict,
+    total_input: int = 0,
+    total_output: int = 0,
 ) -> str:
     ts = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
     lang_rows = "\n".join(
@@ -201,6 +203,16 @@ def _build_md(
 | Tag | Reason |
 |-----|--------|
 {rationale_rows}
+
+---
+
+## 📈 Token Usage
+
+| Metric | Count |
+|--------|-------|
+| Input Tokens | {total_input:,} |
+| Output Tokens | {total_output:,} |
+| Total Tokens | {total_input + total_output:,} |
 
 ---
 

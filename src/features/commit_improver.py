@@ -66,11 +66,16 @@ class CommitImprover:
         logger.info("    Found %d commits — analysing …", len(commits))
 
         sections: list[str] = []
+        total_input = 0
+        total_output = 0
+        
         for i in range(0, len(commits), _BATCH_SIZE):
             batch = commits[i : i + _BATCH_SIZE]
             prompt = _build_prompt(batch)
-            result = self.llm.complete(prompt, system=_SYSTEM)
+            result, usage = self.llm.complete(prompt, system=_SYSTEM)
             sections.append(result)
+            total_input += usage.input_tokens
+            total_output += usage.output_tokens
 
         # Overall stats prompt
         all_messages = [c.get("title", "") for c in commits]
@@ -83,9 +88,11 @@ Provide:
 3. Top 3 specific recommendations to improve this team's commit practices
 Keep the response concise and actionable."""
 
-        stats = self.llm.complete(stats_prompt, system=_SYSTEM)
+        stats, usage = self.llm.complete(stats_prompt, system=_SYSTEM)
+        total_input += usage.input_tokens
+        total_output += usage.output_tokens
 
-        return _build_md(commits, sections, stats)
+        return _build_md(commits, sections, stats, total_input, total_output)
 
 
 # ── Markdown builders ─────────────────────────────────────────────────
@@ -100,7 +107,7 @@ _No commits found in this repository._
 """
 
 
-def _build_md(commits: list[dict], sections: list[str], stats: str) -> str:
+def _build_md(commits: list[dict], sections: list[str], stats: str, total_input: int = 0, total_output: int = 0) -> str:
     ts = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
     total = len(commits)
     authors = list({c.get("author_name", "unknown") for c in commits})
@@ -148,6 +155,16 @@ def _build_md(commits: list[dict], sections: list[str], stats: str) -> str:
 - `fix(api): handle null response from payment gateway`
 - `docs(readme): update installation instructions`
 - `refactor(db): extract query builder into separate module`
+
+---
+
+## 📈 Token Usage
+
+| Metric | Count |
+|--------|-------|
+| Input Tokens | {total_input:,} |
+| Output Tokens | {total_output:,} |
+| Total Tokens | {total_input + total_output:,} |
 
 ---
 
